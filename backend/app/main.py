@@ -1,7 +1,30 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
+from app.core.config import settings
+from typing import Annotated
+from sqlalchemy.ext.asyncio import AsyncSession
 
-app = FastAPI()
+from app.db.session import get_db
+from sqlalchemy import text
+
+app = FastAPI(title=settings.app_name, version="1.0.0")
+
+async def get_time():
+    from datetime import datetime
+    return datetime.utcnow()
+
 
 @app.get("/")
 async def home():
     return {"message": "Welcome to the FastAPI application!"}
+
+
+
+@app.get("/greeting")
+async def greeting(time: Annotated[str, Depends(get_time)]):
+    return {"message": "Hello, World!", "time": time}
+
+
+@app.get("/health")
+async def health(db: Annotated[AsyncSession, Depends(get_db)]):
+    await db.execute(text("SELECT 1"))  # Simple query to check database connectivity
+    return {"status": "healthy", "database": "ok"}
