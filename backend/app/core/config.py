@@ -15,6 +15,11 @@ class Settings(BaseSettings):
     POSTGRES_HOST: str
     POSTGRES_PORT: int
 
+    SECRET_KEY: str
+
+    access_token_expiry:int = 30
+    refresh_token_expiry:int = 7
+
     @property
     def database_url(self) -> URL:
         return URL.create(
