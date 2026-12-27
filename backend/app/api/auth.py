@@ -2,14 +2,16 @@ from typing import Annotated
 
 from fastapi import Depends, APIRouter, status, HTTPException
 from fastapi.concurrency import run_in_threadpool
+from fastapi.security.oauth2 import OAuth2PasswordRequestForm
 from sqlalchemy import select
 
 from app.schemas.user import UserIn, UserOut
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
-from app.core.security import hash_password, verify_password
+from app.core.security import hash_password, verify_password, create_access_token, create_refresh_token
 from app.models.user import User
+from app.schemas.token import Token
 
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -29,3 +31,22 @@ async def signup(userin: UserIn, db: Annotated[AsyncSession, Depends(get_db)]):
     await db.commit()
     await db.refresh(user)
     return user
+
+
+@router.post("/login", response_model=Token)
+async def login(db: Annotated[AsyncSession, Depends(get_db)],
+                form_data: Annotated[OAuth2PasswordRequestForm, Depends()]):
+    email = form_data.username.lower()
+    result = await db.execute(select(User).where(User.email == email))
+    user = result.scalar_one_or_none()
+    login_error = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect Email or Passward")
+
+    if user is None:
+        raise login_error
+    if not await run_in_threadpool(verify_password, form_data.password, user.hashed_password):
+        raise login_error
+
+    return Token(
+        access_token= create_access_token(str(user.id)),
+        refresh_token=create_refresh_token(str(user.id))
+    )
