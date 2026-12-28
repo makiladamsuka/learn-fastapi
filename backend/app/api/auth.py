@@ -18,9 +18,9 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/signup", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 async def signup(userin: UserIn, db: Annotated[AsyncSession, Depends(get_db)]):
-    email = userin.lower()
+    email = userin.email.lower()
     #look for exsiting email
-    result = db.execute(select(User).where(User.email == email))
+    result = await db.execute(select(User).where(User.email == email))
     if result.scalar_one_or_none():
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="email already stored")
 
